@@ -26,7 +26,7 @@ export default function Footer() {
     { label: 'All Medicines', href: '/products' },
     { label: 'Brands', href: '/brands' },
     { label: 'Suppliers by City', href: '/wholesale-medicine-suppliers' },
-    { label: 'blog.pharmabag.in', href: '/blogs' },
+    { label: 'Blogs', href: '/blogs' },
     { label: 'Shipping & Delivery', href: '/shipping' },
     { label: 'Return Policy', href: '/returns' },
     { label: 'Refund Policy', href: '/refunds' },
