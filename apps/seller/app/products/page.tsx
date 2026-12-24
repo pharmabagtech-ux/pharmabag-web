@@ -56,6 +56,32 @@ function netRateFor(p: any): number | null {
   }
 }
 
+/**
+ * The discount scheme on a listing, as short lines for the table, so sellers
+ * need not open the edit form to see it. Mirrors the fields the form stores in
+ * `discountType` / `discountMeta`.
+ */
+function discountLinesFor(p: any): string[] {
+  const type = String(p?.discountType ?? "");
+  const meta = p?.discountMeta ?? {};
+  const lines: string[] = [];
+  const percent = Number(meta?.discountPercent);
+  const buy = Number(meta?.buy);
+  const get = Number(meta?.get);
+
+  if (type === "SPECIAL_PRICE") {
+    const special = Number(meta?.specialPrice);
+    if (special > 0) lines.push(`Special ${formatCurrency(special)}`);
+    return lines;
+  }
+  if (type.includes("PTR_DISCOUNT") && percent > 0) lines.push(`${percent}% off PTR`);
+  if (type.includes("BONUS") && buy > 0 && get > 0) {
+    lines.push(`Buy ${buy} Get ${get}`);
+    if (meta?.bonusProductName && type.includes("DIFFERENT")) lines.push(`+ ${meta.bonusProductName}`);
+  }
+  return lines;
+}
+
 export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -128,14 +154,14 @@ export default function ProductsPage() {
                 <table className="w-full" aria-label="Products">
                   <thead>
                     <tr className="border-b border-border/50 bg-muted/20">
-                      {["Product","Category","Your rate / MRP","Stock","GST","SKU","Actions"].map(h=>(
+                      {["Product","Category","Your rate / MRP","Discount","Stock","GST","SKU","Actions"].map(h=>(
                         <th key={h} scope="col" className="px-5 py-3.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/30">
                     {products.length===0 ? (
-                      <tr><td colSpan={7} className="py-12 text-center text-sm text-muted-foreground">No products found</td></tr>
+                      <tr><td colSpan={8} className="py-12 text-center text-sm text-muted-foreground">No products found</td></tr>
                     ) : products.map((p: any, i: number)=>(
                       <motion.tr key={p.id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} transition={{delay:i*0.05}} className="hover:bg-accent/30 transition-colors">
                         <td className="px-5 py-4">
@@ -164,6 +190,20 @@ export default function ProductsPage() {
                                   {net != null ? `MRP ${formatCurrency(p.mrp ?? 0)}` : "MRP — rate unavailable"}
                                 </div>
                               </>
+                            );
+                          })()}
+                        </td>
+                        <td className="px-5 py-4">
+                          {(() => {
+                            const lines = discountLinesFor(p);
+                            return lines.length === 0 ? (
+                              <span className="text-sm text-muted-foreground">—</span>
+                            ) : (
+                              <div className="space-y-0.5">
+                                {lines.map((l) => (
+                                  <div key={l} className="text-sm font-medium text-foreground whitespace-nowrap">{l}</div>
+                                ))}
+                              </div>
                             );
                           })()}
                         </td>
