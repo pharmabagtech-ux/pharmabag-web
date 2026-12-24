@@ -5,6 +5,12 @@ on:
     branches:
       - main
 
+# One deploy at a time. Overlapping runs build on the same server and slow
+# each other down. A running deploy is never cancelled halfway.
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Deploy Pharmabag Web
@@ -45,6 +51,8 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
+          # The action's default is 10m, which killed the build partway through.
+          command_timeout: 45m
           script: |
             set -e
 
@@ -52,7 +60,15 @@ jobs:
 
             echo "Building and deploying frontend containers..."
 
-            docker compose up -d --build --remove-orphans
+            # Build one app at a time: building all of them together overloads
+            # the server. Containers are only replaced once every build passes.
+            services="$(docker compose config --services)"
+            for service in $services; do
+              echo "Building $service..."
+              docker compose build "$service"
+            done
+
+            docker compose up -d --remove-orphans
 
             echo "Cleaning up unused Docker images..."
 
