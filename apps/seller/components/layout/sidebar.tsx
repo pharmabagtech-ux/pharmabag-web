@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useMemo } from "react";
+import { subDays, endOfDay } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { LayoutDashboard, Package, ClipboardList, LogOut, ChevronLeft, Store, Palmtree, LifeBuoy, Bell, User } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,7 +24,14 @@ export function SellerSidebar() {
   const { user, logout } = useSellerAuth();
   const router = useRouter();
   const { open, setOpen } = useSidebar();
-  const { data: orders } = useSellerOrders();
+  // Same 30-day window the Orders page opens with, so the badge matches the
+  // list the seller lands on. Unfiltered, it counted every order ever left
+  // PLACED (20) while the page showed 1. Memoised so the query key is stable.
+  const window30 = useMemo(() => {
+    const now = new Date();
+    return { dateFrom: subDays(now, 30).toISOString(), dateTo: endOfDay(now).toISOString() };
+  }, []);
+  const { data: orders } = useSellerOrders(window30);
 
   const allOrders = (Array.isArray(orders) ? orders : (orders as any)?.orders || (orders as any)?.data || []);
   const pendingCount = allOrders.filter((o: any) => {
