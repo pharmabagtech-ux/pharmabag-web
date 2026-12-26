@@ -101,8 +101,11 @@ export default function AdminManagementPage() {
         toast.success("Admin created");
       }
       setShowModal(false);
-    } catch {
-      toast.error(editingAdmin ? "Failed to update admin" : "Failed to create admin");
+    } catch (err: any) {
+      // Show the server's reason (e.g. the phone is already a seller account).
+      const reason = err?.response?.data?.message;
+      const detail = Array.isArray(reason) ? reason.join(", ") : reason;
+      toast.error(detail || (editingAdmin ? "Failed to update admin" : "Failed to create admin"));
     }
   };
 
