@@ -35,7 +35,7 @@ export default function SellerAuthPage() {
     console.log(`[OTP CHECK] Attempting to send OTP to backend for phone: ${cleaned}`);
 
     try {
-      const response = await sendOtpMutation.mutateAsync({ phone: cleaned });
+      const response = await sendOtpMutation.mutateAsync({ phone: cleaned, role: "SELLER" });
       
       // [OTP CHECK] Log the response from the backend
       console.log(`[OTP CHECK] Backend response received:`, response);
