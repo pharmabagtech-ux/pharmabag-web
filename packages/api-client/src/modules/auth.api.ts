@@ -56,7 +56,8 @@ export type User = z.infer<typeof UserSchema>;
 
 export async function sendOtp(phone: string): Promise<SendOtpResponse> {
   const body = SendOtpRequestSchema.parse({ phone });
-  const { data } = await api.post('/auth/send-otp', body);
+  // The buyer app: lets the server refuse an admin's number up front.
+  const { data } = await api.post('/auth/send-otp', { ...body, role: 'BUYER' });
   return SendOtpResponseSchema.parse(data);
 }
 
