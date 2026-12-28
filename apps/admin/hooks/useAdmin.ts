@@ -38,6 +38,7 @@ export function useVerifyAdminOtp() {
       const inner = data.data ?? data;
       if (typeof window !== "undefined" && inner.accessToken && inner.user?.status !== "PENDING") {
         localStorage.setItem("pb_access_token", inner.accessToken);
+        if (inner.refreshToken) localStorage.setItem("pb_refresh_token", inner.refreshToken);
       }
       if (inner.user && inner.user.status !== "PENDING") {
         setUser(inner.user);
