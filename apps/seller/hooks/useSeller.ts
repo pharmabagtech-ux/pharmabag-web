@@ -28,6 +28,7 @@ export function useVerifyOtp() {
       const inner = (data as any).data ?? data;
       if (typeof window !== "undefined" && inner.accessToken) {
         localStorage.setItem("pb_access_token", inner.accessToken);
+        if (inner.refreshToken) localStorage.setItem("pb_refresh_token", inner.refreshToken);
       }
       if (inner.user) setUser(inner.user);
       // Invalidate ALL seller queries so guard fetches fresh status
