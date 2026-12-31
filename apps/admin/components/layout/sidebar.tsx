@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { LayoutDashboard, Users, Package, ClipboardList, Settings, LogOut, Shield, ChevronLeft, FolderTree, CreditCard, Banknote, Ticket, Bell, UserCog, FileSpreadsheet, Image, Gift, Layout, MessageSquare, PackagePlus, Newspaper, Globe } from "lucide-react";
+import { LayoutDashboard, Users, Package, ClipboardList, Settings, LogOut, Shield, ChevronLeft, FolderTree, CreditCard, Banknote, Ticket, Bell, UserCog, FileSpreadsheet, ClipboardCheck, Image, Gift, Layout, MessageSquare, PackagePlus, Newspaper, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdminAuth } from "@/store";
 import { useAdminPermissions } from "@/hooks/useAdminPermissions";
@@ -22,6 +22,8 @@ const NAV = [
   // Buyers tab hidden from the nav on request; the /buyers route still exists.
   // { icon: Building2, label: "Buyers", href: "/buyers" },
   { icon: FileSpreadsheet, label: "Upload CSV File", href: "/csv-upload" },
+  // Staging tool: clean, de-duplicate and approve a supplier list before it is uploaded.
+  { icon: ClipboardCheck, label: "Catalogue Intake", href: "/catalogue-intake" },
   { icon: Package, label: "Products", href: "/products" },
   // Categories is a complete screen (list, search, create with a parent picker,
   // rename, delete) that was never in this nav, so the only way to reach it was

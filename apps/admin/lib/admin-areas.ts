@@ -81,6 +81,7 @@ export const ROUTE_AREAS: { prefix: string; area: AdminArea }[] = [
   { prefix: '/users', area: 'users' },
   { prefix: '/buyers', area: 'users' },
   { prefix: '/csv-upload', area: 'csv-upload' },
+  { prefix: '/catalogue-intake', area: 'csv-upload' },
   { prefix: '/product-requests', area: 'product-requests' },
   { prefix: '/products', area: 'products' },
   { prefix: '/categories', area: 'categories' },
