@@ -24,6 +24,7 @@ const REASON_LABELS: Record<string, string> = {
   DUP_EXISTING: "Already on website",
   DUP_OTHER_SELLER: "Also from another seller",
   EMPTY_NAME: "No product name",
+  AI_WRITTEN: "AI-written medical text - check",
 };
 
 const FILTERS: { key: string; label: string }[] = [
@@ -63,6 +64,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
+  const [chosen, setChosen] = useState<string[] | null>(null); // null until the list loads = everything
 
   const { data: status } = useQuery({ queryKey: ["intake", "status"], queryFn: async () => (await apiClient.get(`${BASE}/status`)).data });
   const { data: batches, isLoading } = useQuery({
@@ -71,10 +73,15 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
     refetchInterval: 4000,
   });
 
+  const options: { key: string; label: string; hint: string; medical?: boolean }[] = status?.options ?? [];
+  const picked = chosen ?? options.map((o) => o.key);
+  const toggle = (k: string) => setChosen(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k]);
+
   const upload = useMutation({
     mutationFn: async () => {
       const fd = new FormData();
       fd.append("file", file!);
+      fd.append("generate", JSON.stringify(picked));
       if (name.trim()) fd.append("name", name.trim());
       return (await apiClient.post(`${BASE}/batches`, fd, { timeout: 300_000 })).data;
     },
@@ -112,6 +119,25 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
             {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload &amp; process
           </Button>
         </div>
+
+        {options.length > 0 && (
+          <div className="border-t border-border pt-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm font-medium">What should the AI write? <span className="text-xs font-normal text-muted-foreground">Anything you untick is left exactly as in your file.</span></p>
+              <button type="button" className="text-xs text-primary underline" onClick={() => setChosen(options.map((o) => o.key))}>Select all</button>
+              <button type="button" className="text-xs text-primary underline" onClick={() => setChosen([])}>Select none</button>
+            </div>
+            <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {options.map((o) => (
+                <label key={o.key} className="flex items-start gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" className="mt-1" checked={picked.includes(o.key)} onChange={() => toggle(o.key)} />
+                  <span>{o.label}{o.medical && <span className="ml-1 text-[10px] uppercase text-yellow-700">medical</span>}<span className="block text-xs text-muted-foreground">{o.hint}</span></span>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Fields marked medical are written from the AI's own knowledge, not a drug database. Rows containing them stay out of "Approve all clean" until you have checked them. Anything the supplier already filled in your file is never overwritten.</p>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-border overflow-hidden">
@@ -214,7 +240,10 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
               {(status.FAILED ?? 0) > 0 && <Button variant="outline" onClick={() => act.mutate({ path: "retry-failed", ok: (d) => `Retrying ${d.retried} row(s)` })}><RefreshCw className="h-4 w-4" /> Retry {status.FAILED} failed</Button>}
               <Button variant="outline" onClick={() => act.mutate({ path: "assign-skus", ok: (d) => d.assigned ? `Gave ${d.assigned} row(s) the next free SKU` : "No rows need a SKU" })}>Assign SKUs</Button>
               <Button variant="outline" onClick={() => act.mutate({ path: "recheck-duplicates", ok: () => "Duplicates re-checked" })}>Re-check duplicates</Button>
-              <Button variant="outline" onClick={() => { if (confirm("Approve every clean row (no flags, has a SKU)?")) act.mutate({ path: "approve-clean", ok: (d) => `Approved ${d.approved} clean row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve all clean</Button>
+              <Button variant="outline" onClick={() => { if (confirm("Approve every clean row (no flags, has a SKU)? Rows with AI-written medical text are NOT included.")) act.mutate({ path: "approve-clean", ok: (d) => `Approved ${d.approved} clean row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve all clean</Button>
+              {(batch.generate == null || batch.generate.some((k: string) => ["composition", "faq", "directionsForUse", "safetyAdvice", "sideEffects"].includes(k))) && (
+                <Button variant="outline" onClick={() => { if (confirm("This approves clean rows INCLUDING the medical text the AI wrote (composition, FAQs, directions, safety advice, side effects). Only continue if you or a pharmacist have checked a good sample. Continue?")) act.mutate({ path: "approve-clean?includeAiWritten=1", ok: (d) => `Approved ${d.approved} row(s)` }); }}>Approve incl. AI medical text</Button>
+              )}
               <Button onClick={exportCsv}><Download className="h-4 w-4" /> Export approved ({(status.APPROVED ?? 0).toLocaleString()})</Button>
               <Button variant="outline" onClick={() => { if (confirm("Delete this upload and all its rows? The live catalogue is not affected.")) act.mutate({ path: "", method: "delete" }, { onSuccess: onBack }); }}><Trash2 className="h-4 w-4" /></Button>
             </div>
@@ -293,10 +322,12 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
         </>
       )}
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={`Row ${editing?.rowNumber ?? ""}`} maxWidth="max-w-2xl">
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={`Row ${editing?.rowNumber ?? ""}`} maxWidth="max-w-3xl">
         {editing && <RowEditor row={editing} busy={rowAct.isPending} onChange={setEditing} onSubmit={(action) => {
-          const { id: rowId, name, sku, seller, company, category1, category2, category3, composition, description, imageUrl } = editing;
-          rowAct.mutate({ rowId, body: { name, sku, seller, company, category1, category2, category3, composition, description, imageUrl, action } });
+          const { id: rowId, name, sku, seller, company, category1, category2, category3, composition, description, imageUrl,
+            pageIntro, faq, directionsForUse, safetyAdvice, sideEffects, therapeuticClass, packSize, storageAndHandling, metaTitle, metaDescription } = editing;
+          rowAct.mutate({ rowId, body: { name, sku, seller, company, category1, category2, category3, composition, description, imageUrl,
+            pageIntro, faq: faq ?? [], directionsForUse, safetyAdvice, sideEffects, therapeuticClass, packSize, storageAndHandling, metaTitle, metaDescription, action } });
         }} onDup={(action) => rowAct.mutate({ rowId: editing.id, body: { action } })} />}
       </Modal>
     </div>
@@ -311,6 +342,14 @@ function RowEditor({ row, busy, onChange, onSubmit, onDup }: { row: any; busy: b
     </div>
   );
   const flaggedDup = row.dupType === "IN_BATCH" || row.dupType === "EXISTING";
+  const faqs: { question: string; answer: string }[] = Array.isArray(row.faq) ? row.faq : [];
+  const setFaq = (i: number, v: { question: string; answer: string }) => onChange({ ...row, faq: faqs.map((x, j) => (j === i ? v : x)) });
+  const area = (key: string, label: string, rows: number, wide = false) => (
+    <div className={wide ? "col-span-2" : "col-span-2"}>
+      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+      <textarea className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm" rows={rows} value={row[key] ?? ""} onChange={(e) => onChange({ ...row, [key]: e.target.value })} />
+    </div>
+  );
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">Originally uploaded as: <span className="font-medium text-foreground">{row.originalName}</span></p>
@@ -329,7 +368,39 @@ function RowEditor({ row, busy, onChange, onSubmit, onDup }: { row: any; busy: b
         {f("company", "Company")}{f("composition", "Chemical composition")}
         {f("category1", "Category 1 (type)")}{f("category2", "Category 2 (form)")}
         {f("category3", "Category 3 (therapeutic class)")}{f("imageUrl", "Image")}
-        {f("description", "Description", true)}
+        {area("description", "Description", 2)}
+      </div>
+
+      <div className="rounded-xl border border-border p-3 space-y-3">
+        <p className="text-sm font-semibold">Product page content</p>
+        {(row.reasons ?? []).includes("AI_WRITTEN") && (
+          <p className="text-xs text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-lg p-2">Parts of this were written by the AI from its own knowledge (not a drug database). Please read the medical wording before approving.</p>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          {area("pageIntro", "About this product (intro)", 3, true)}
+          {f("therapeuticClass", "Therapeutic class")}{f("packSize", "Pack size")}
+          {area("directionsForUse", "Directions for use", 2, true)}
+          {area("safetyAdvice", "Safety advice", 3, true)}
+          {area("sideEffects", "Side effects", 2, true)}
+          {area("storageAndHandling", "Storage and handling", 2, true)}
+          {f("metaTitle", "SEO title (max 60)", true)}
+          {area("metaDescription", "SEO description (max 155)", 2, true)}
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-muted-foreground">FAQs</label>
+            <button type="button" className="text-xs text-primary underline" onClick={() => onChange({ ...row, faq: [...faqs, { question: "", answer: "" }] })}>+ Add question</button>
+          </div>
+          {faqs.length === 0 && <p className="text-xs text-muted-foreground">None. The website will generate its own FAQs for this product.</p>}
+          {faqs.map((p: any, i: number) => (
+            <div key={i} className="rounded-lg border border-border p-2 space-y-1.5">
+              <Input value={p.question} placeholder="Question" onChange={(e) => setFaq(i, { ...p, question: e.target.value })} />
+              <textarea className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm" rows={2} value={p.answer} placeholder="Answer" onChange={(e) => setFaq(i, { ...p, answer: e.target.value })} />
+              <button type="button" className="text-xs text-red-600" onClick={() => onChange({ ...row, faq: faqs.filter((_: any, j: number) => j !== i) })}>Remove</button>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">Blank intro, FAQs and SEO fields are generated automatically by the website. Blank directions, safety advice, side effects, pack size and storage simply leave that section off the page.</p>
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" disabled={busy} onClick={() => onSubmit("reject")}>Reject</Button>
