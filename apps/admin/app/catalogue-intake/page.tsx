@@ -104,7 +104,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
 
       <div className="rounded-2xl border border-border p-5 space-y-3">
         <h2 className="font-semibold">Upload a list</h2>
-        <p className="text-xs text-muted-foreground">CSV with columns: Seller, SKU, Product, Company, Category 1, Category 2, Category 3, Chemical Composition, Description, Image Path. Only Product is required. Excel? Use Save As &gt; CSV (UTF-8) first.</p>
+        <p className="text-xs text-muted-foreground">CSV with columns: Seller, SKU, Product, Company, Category 1, Category 2, Category 3, Chemical Composition, Description, Image Path. Only Product is required; leave SKU blank and the next free one (gaps first) is assigned. Excel? Use Save As &gt; CSV (UTF-8) first.</p>
         <div className="flex flex-wrap items-end gap-3">
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
           <div className="w-64"><Input placeholder="Batch name (optional)" value={name} onChange={(e) => setName(e.target.value)} /></div>
@@ -212,6 +212,7 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
               {state === "PROCESSING" && <Button variant="outline" onClick={() => act.mutate({ path: "pause" })}><Pause className="h-4 w-4" /> Pause</Button>}
               {state === "PAUSED" && <Button onClick={() => act.mutate({ path: "resume" })}><Play className="h-4 w-4" /> Resume</Button>}
               {(status.FAILED ?? 0) > 0 && <Button variant="outline" onClick={() => act.mutate({ path: "retry-failed", ok: (d) => `Retrying ${d.retried} row(s)` })}><RefreshCw className="h-4 w-4" /> Retry {status.FAILED} failed</Button>}
+              <Button variant="outline" onClick={() => act.mutate({ path: "assign-skus", ok: (d) => d.assigned ? `Gave ${d.assigned} row(s) the next free SKU` : "No rows need a SKU" })}>Assign SKUs</Button>
               <Button variant="outline" onClick={() => act.mutate({ path: "recheck-duplicates", ok: () => "Duplicates re-checked" })}>Re-check duplicates</Button>
               <Button variant="outline" onClick={() => { if (confirm("Approve every clean row (no flags, has a SKU)?")) act.mutate({ path: "approve-clean", ok: (d) => `Approved ${d.approved} clean row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve all clean</Button>
               <Button onClick={exportCsv}><Download className="h-4 w-4" /> Export approved ({(status.APPROVED ?? 0).toLocaleString()})</Button>
@@ -276,7 +277,7 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
                         {r.dupType === "IN_BATCH" && <div className="mt-1 text-xs text-red-600">Same as row {r.dupOfRowNumber}</div>}
                         {r.dupType === "OTHER_SELLER" && <div className="mt-1 text-xs text-yellow-700">Also in row {r.dupOfRowNumber} (other seller)</div>}
                       </td>
-                      <td className="px-3 py-3"><div>{r.sku ?? <span className="text-red-500">no SKU</span>}</div><div className="text-xs text-muted-foreground">{r.seller}</div></td>
+                      <td className="px-3 py-3"><div>{r.sku ?? <span className="text-red-500">no SKU yet</span>}</div><div className="text-xs text-muted-foreground">{r.seller}</div></td>
                       <td className="px-3 py-3">{r.company ?? "—"}</td>
                       <td className="px-3 py-3">{[r.category1, r.category2, r.category3].filter(Boolean).join(" / ") || "—"}</td>
                       <td className="px-3 py-3 max-w-[220px]">{r.composition ?? "—"}</td>
