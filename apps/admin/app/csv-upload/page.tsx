@@ -301,21 +301,25 @@ export default function MasterCatalogPage() {
   const handleExport = async () => {
     setIsExporting(true);
     try {
+      // The whole catalogue is exported, which can take longer than the
+      // default 30s request timeout.
       const response = await apiClient.get("/master-products/bulk/export", {
         responseType: "blob",
+        timeout: 180_000,
       });
-      
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: "text/csv;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url;
       link.setAttribute("download", "master-products-export.csv");
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
       toast.success("Export downloaded successfully");
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("Failed to export CSV");
+      toast.error(error?.code === "ECONNABORTED" ? "Export timed out. Please try again." : "Failed to export CSV");
     } finally {
       setIsExporting(false);
     }
