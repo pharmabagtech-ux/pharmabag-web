@@ -135,7 +135,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">Fields marked medical are written from the AI's own knowledge, not a drug database. Rows containing them stay out of "Approve all clean" until you have checked them. Anything the supplier already filled in your file is never overwritten.</p>
+            <p className="text-xs text-muted-foreground">Composition and product text are looked up on trusted websites (paid web search, roughly $12 per 1,000 products); anything not found is left blank. Rows containing them stay out of "Approve all clean" until you have checked them. Anything the supplier already filled in your file is never overwritten.</p>
           </div>
         )}
       </div>
@@ -353,6 +353,9 @@ function RowEditor({ row, busy, onChange, onSubmit, onDup }: { row: any; busy: b
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">Originally uploaded as: <span className="font-medium text-foreground">{row.originalName}</span></p>
+      {/^https?:\/\//.test(row.sourceUrl ?? "") && (
+        <p className="text-xs break-all">Source: <a className="text-primary underline" href={row.sourceUrl} target="_blank" rel="noopener noreferrer">{row.sourceUrl}</a></p>
+      )}
       {flaggedDup && row.dupDecision !== "NOT_DUPLICATE" && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 space-y-2">
           <p>{row.dupType === "EXISTING" ? `This looks the same as a product already on the website${row.dupOfProduct ? `: ${row.dupOfProduct.name}` : ""}.` : `This looks the same as row ${row.dupOfRowNumber} from the same seller.`}</p>
@@ -374,7 +377,7 @@ function RowEditor({ row, busy, onChange, onSubmit, onDup }: { row: any; busy: b
       <div className="rounded-xl border border-border p-3 space-y-3">
         <p className="text-sm font-semibold">Product page content</p>
         {(row.reasons ?? []).includes("AI_WRITTEN") && (
-          <p className="text-xs text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-lg p-2">Parts of this were written by the AI from its own knowledge (not a drug database). Please read the medical wording before approving.</p>
+          <p className="text-xs text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-lg p-2">Parts of this row were filled by AI. Please check it against the source before approving.</p>
         )}
         <div className="grid grid-cols-2 gap-3">
           {area("pageIntro", "About this product (intro)", 3, true)}
