@@ -69,6 +69,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[] | null>(null); // null = the default ticks
+  const [checkDuplicates, setCheckDuplicates] = useState(true);
 
   const { data: status } = useQuery({ queryKey: ["intake", "status"], queryFn: async () => (await apiClient.get(`${BASE}/status`)).data });
   const { data: batches, isLoading } = useQuery({
@@ -86,6 +87,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
       const fd = new FormData();
       fd.append("file", file!);
       fd.append("generate", JSON.stringify(picked));
+      fd.append("checkDuplicates", checkDuplicates ? "1" : "0");
       if (name.trim()) fd.append("name", name.trim());
       return (await apiClient.post(`${BASE}/batches`, fd, { timeout: 300_000 })).data;
     },
@@ -138,6 +140,10 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
                   <span>{o.label}{o.medical && <span className="ml-1 text-[10px] uppercase text-yellow-700">medical</span>}<span className="block text-xs text-muted-foreground">{o.hint}</span></span>
                 </label>
               ))}
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={checkDuplicates} onChange={() => setCheckDuplicates(!checkDuplicates)} />
+                <span>Check duplicates<span className="block text-xs text-muted-foreground">Skip products already on the website. Untick to process them again; uploading them as new can create second copies.</span></span>
+              </label>
             </div>
             <p className="text-xs text-muted-foreground">Composition and product text are looked up on trusted websites (paid web search, roughly $12 per 1,000 products); anything not found is left blank. Check them before you press Approve. Anything the supplier already filled in your file is never overwritten.</p>
           </div>
