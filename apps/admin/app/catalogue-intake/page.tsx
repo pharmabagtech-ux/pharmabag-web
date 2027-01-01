@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { AdminLayout } from "@/components/layout/admin-layout";
 import { Badge, Button, Input, Modal, Pagination } from "@/components/ui";
 import { apiClient } from "@/lib/apiClient";
+import { useCategories } from "@/hooks/useAdmin";
 
 /*
   Catalogue intake: upload a supplier's product list, review the cleaned-up
@@ -64,6 +65,9 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
+  const [mainCategory, setMainCategory] = useState("");
+  const { data: categoriesRaw } = useCategories();
+  const categories: { id: string; name: string }[] = Array.isArray(categoriesRaw) ? categoriesRaw : ((categoriesRaw as any)?.data ?? []);
   const [chosen, setChosen] = useState<string[] | null>(null); // null until the list loads = everything
 
   const { data: status } = useQuery({ queryKey: ["intake", "status"], queryFn: async () => (await apiClient.get(`${BASE}/status`)).data });
@@ -83,11 +87,12 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
       fd.append("file", file!);
       fd.append("generate", JSON.stringify(picked));
       if (name.trim()) fd.append("name", name.trim());
+      if (mainCategory) fd.append("defaultCategory", mainCategory);
       return (await apiClient.post(`${BASE}/batches`, fd, { timeout: 300_000 })).data;
     },
     onSuccess: (b) => {
       toast.success(`Uploaded ${b.totalRows} rows - processing started`);
-      setFile(null); setName("");
+      setFile(null); setName(""); setMainCategory("");
       if (fileRef.current) fileRef.current.value = "";
       void qc.invalidateQueries({ queryKey: ["intake", "batches"] });
       onOpen(b.id);
@@ -115,10 +120,16 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="flex flex-wrap items-end gap-3">
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
           <div className="w-64"><Input placeholder="Batch name (optional)" value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <select aria-label="Main category" value={mainCategory} onChange={(e) => setMainCategory(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm">
+            <option value="">Main category: from file / AI</option>
+            {categories.map((c) => <option key={c.id} value={c.name}>Main category: {c.name}</option>)}
+          </select>
           <Button onClick={() => upload.mutate()} disabled={!file || upload.isPending}>
             {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload &amp; process
           </Button>
         </div>
+
+        <p className="text-xs text-muted-foreground">A chosen main category applies to every row that has none in the file. The sub category (Tablet, Syrup...) is then read from the product name.</p>
 
         {options.length > 0 && (
           <div className="border-t border-border pt-3 space-y-2">
