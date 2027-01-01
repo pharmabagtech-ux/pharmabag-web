@@ -139,7 +139,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">Composition and product text are looked up on trusted websites (paid web search, roughly $12 per 1,000 products); anything not found is left blank. Rows containing them stay out of "Approve all clean" until you have checked them. Anything the supplier already filled in your file is never overwritten.</p>
+            <p className="text-xs text-muted-foreground">Composition and product text are looked up on trusted websites (paid web search, roughly $12 per 1,000 products); anything not found is left blank. Check them before you press Approve. Anything the supplier already filled in your file is never overwritten.</p>
           </div>
         )}
       </div>
@@ -242,12 +242,7 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
               {state === "PROCESSING" && <Button variant="outline" onClick={() => act.mutate({ path: "pause" })}><Pause className="h-4 w-4" /> Pause</Button>}
               {state === "PAUSED" && <Button onClick={() => act.mutate({ path: "resume" })}><Play className="h-4 w-4" /> Resume</Button>}
               {(status.FAILED ?? 0) > 0 && <Button variant="outline" onClick={() => act.mutate({ path: "retry-failed", ok: (d) => `Retrying ${d.retried} row(s)` })}><RefreshCw className="h-4 w-4" /> Retry {status.FAILED} failed</Button>}
-              <Button variant="outline" onClick={() => act.mutate({ path: "assign-skus", ok: (d) => d.assigned ? `Gave ${d.assigned} row(s) the next free SKU` : "No rows need a SKU" })}>Assign SKUs</Button>
-              <Button variant="outline" onClick={() => act.mutate({ path: "recheck-duplicates", ok: () => "Duplicates re-checked" })}>Re-check duplicates</Button>
-              <Button variant="outline" onClick={() => { if (confirm("Approve every clean row (no flags, has a SKU)? Rows filled by AI (medical text, categories or a company found on the internet) are NOT included.")) act.mutate({ path: "approve-clean", ok: (d) => `Approved ${d.approved} clean row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve all clean</Button>
-              {(batch.generate == null || batch.generate.some((k: string) => ["company", "categories", "composition", "faq", "directionsForUse", "safetyAdvice", "sideEffects"].includes(k))) && (
-                <Button variant="outline" onClick={() => { if (confirm("This approves clean rows INCLUDING what the AI filled: categories, companies found on the internet and any medical text (composition, FAQs, directions, safety advice, side effects). Only continue if you or a pharmacist have checked a good sample. Continue?")) act.mutate({ path: "approve-clean?includeAiWritten=1", ok: (d) => `Approved ${d.approved} row(s)` }); }}>Approve incl. AI-filled rows</Button>
-              )}
+              <Button variant="outline" onClick={() => { if (confirm("Approve all Ready rows? This includes what the AI filled (company, category, composition and other text), so check a few first.")) act.mutate({ path: "approve-clean?includeAiWritten=1", ok: (d) => `Approved ${d.approved} row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve ({(status.READY ?? 0).toLocaleString()})</Button>
               <Button onClick={exportCsv}><Download className="h-4 w-4" /> Export approved ({(status.APPROVED ?? 0).toLocaleString()})</Button>
               <Button variant="outline" onClick={() => { if (confirm("Delete this upload and all its rows? The live catalogue is not affected.")) act.mutate({ path: "", method: "delete" }, { onSuccess: onBack }); }}><Trash2 className="h-4 w-4" /></Button>
             </div>
