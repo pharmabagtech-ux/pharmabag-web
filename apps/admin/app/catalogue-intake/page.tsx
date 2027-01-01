@@ -28,6 +28,7 @@ const REASON_LABELS: Record<string, string> = {
   DUP_OTHER_SELLER: "Also from another seller",
   EMPTY_NAME: "No product name",
   AI_WRITTEN: "Filled by AI - check",
+  JUNK_NAME: "Random name - rejected",
 };
 
 const FILTERS: { key: string; label: string }[] = [
