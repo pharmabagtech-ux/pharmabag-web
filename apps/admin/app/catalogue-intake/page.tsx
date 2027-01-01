@@ -16,6 +16,9 @@ import { apiClient } from "@/lib/apiClient";
 
 const BASE = "/catalogue-intake";
 
+/** Ticked when the page opens; "Select all" still ticks every box. */
+const DEFAULT_TICKS = ["spelling", "company", "categories", "composition", "description", "pageIntro", "faq", "seo"];
+
 const REASON_LABELS: Record<string, string> = {
   AI_UNSURE: "AI unsure",
   MISSING_FIELDS: "Missing details",
@@ -64,7 +67,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
-  const [chosen, setChosen] = useState<string[] | null>(null); // null until the list loads = everything
+  const [chosen, setChosen] = useState<string[] | null>(null); // null = the default ticks
 
   const { data: status } = useQuery({ queryKey: ["intake", "status"], queryFn: async () => (await apiClient.get(`${BASE}/status`)).data });
   const { data: batches, isLoading } = useQuery({
@@ -74,7 +77,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
   });
 
   const options: { key: string; label: string; hint: string; medical?: boolean }[] = status?.options ?? [];
-  const picked = chosen ?? options.map((o) => o.key);
+  const picked = chosen ?? options.map((o) => o.key).filter((k) => DEFAULT_TICKS.includes(k));
   const toggle = (k: string) => setChosen(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k]);
 
   const upload = useMutation({
