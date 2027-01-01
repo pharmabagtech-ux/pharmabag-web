@@ -25,7 +25,7 @@ const REASON_LABELS: Record<string, string> = {
   DUP_EXISTING: "Already on website",
   DUP_OTHER_SELLER: "Also from another seller",
   EMPTY_NAME: "No product name",
-  AI_WRITTEN: "AI-written medical text - check",
+  AI_WRITTEN: "Filled by AI - check",
 };
 
 const FILTERS: { key: string; label: string }[] = [
@@ -251,9 +251,9 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
               {(status.FAILED ?? 0) > 0 && <Button variant="outline" onClick={() => act.mutate({ path: "retry-failed", ok: (d) => `Retrying ${d.retried} row(s)` })}><RefreshCw className="h-4 w-4" /> Retry {status.FAILED} failed</Button>}
               <Button variant="outline" onClick={() => act.mutate({ path: "assign-skus", ok: (d) => d.assigned ? `Gave ${d.assigned} row(s) the next free SKU` : "No rows need a SKU" })}>Assign SKUs</Button>
               <Button variant="outline" onClick={() => act.mutate({ path: "recheck-duplicates", ok: () => "Duplicates re-checked" })}>Re-check duplicates</Button>
-              <Button variant="outline" onClick={() => { if (confirm("Approve every clean row (no flags, has a SKU)? Rows with AI-written medical text are NOT included.")) act.mutate({ path: "approve-clean", ok: (d) => `Approved ${d.approved} clean row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve all clean</Button>
-              {(batch.generate == null || batch.generate.some((k: string) => ["composition", "faq", "directionsForUse", "safetyAdvice", "sideEffects"].includes(k))) && (
-                <Button variant="outline" onClick={() => { if (confirm("This approves clean rows INCLUDING the medical text the AI wrote (composition, FAQs, directions, safety advice, side effects). Only continue if you or a pharmacist have checked a good sample. Continue?")) act.mutate({ path: "approve-clean?includeAiWritten=1", ok: (d) => `Approved ${d.approved} row(s)` }); }}>Approve incl. AI medical text</Button>
+              <Button variant="outline" onClick={() => { if (confirm("Approve every clean row (no flags, has a SKU)? Rows filled by AI (medical text or a company found on the internet) are NOT included.")) act.mutate({ path: "approve-clean", ok: (d) => `Approved ${d.approved} clean row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve all clean</Button>
+              {(batch.generate == null || batch.generate.some((k: string) => ["company", "composition", "faq", "directionsForUse", "safetyAdvice", "sideEffects"].includes(k))) && (
+                <Button variant="outline" onClick={() => { if (confirm("This approves clean rows INCLUDING what the AI filled: companies found on the internet and any medical text (composition, FAQs, directions, safety advice, side effects). Only continue if you or a pharmacist have checked a good sample. Continue?")) act.mutate({ path: "approve-clean?includeAiWritten=1", ok: (d) => `Approved ${d.approved} row(s)` }); }}>Approve incl. AI-filled rows</Button>
               )}
               <Button onClick={exportCsv}><Download className="h-4 w-4" /> Export approved ({(status.APPROVED ?? 0).toLocaleString()})</Button>
               <Button variant="outline" onClick={() => { if (confirm("Delete this upload and all its rows? The live catalogue is not affected.")) act.mutate({ path: "", method: "delete" }, { onSuccess: onBack }); }}><Trash2 className="h-4 w-4" /></Button>
