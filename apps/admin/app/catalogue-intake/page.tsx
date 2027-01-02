@@ -27,6 +27,8 @@ const REASON_LABELS: Record<string, string> = {
   DUP_EXISTING: "Already on website",
   DUP_OTHER_SELLER: "Also from another seller",
   EMPTY_NAME: "No product name",
+  NO_DRAFT: "No draft found",
+  DESC_SIMILAR: "Opening too similar to another",
   AI_WRITTEN: "Filled by AI - check",
   JUNK_NAME: "Random name - rejected",
 };
@@ -70,8 +72,19 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[] | null>(null); // null = the default ticks
   const [checkDuplicates, setCheckDuplicates] = useState(true);
+  const [draftCount, setDraftCount] = useState("20");
 
   const { data: status } = useQuery({ queryKey: ["intake", "status"], queryFn: async () => (await apiClient.get(`${BASE}/status`)).data });
+  const { data: coverage } = useQuery({ queryKey: ["intake", "desc-coverage"], queryFn: async () => (await apiClient.get(`${BASE}/description-coverage`)).data as { total: number; missing: number } });
+  const draft = useMutation({
+    mutationFn: async () => (await apiClient.post(`${BASE}/batches/from-catalogue`, { name: "Missing descriptions", limit: Number(draftCount) || undefined }, { timeout: 300_000 })).data,
+    onSuccess: (b) => {
+      toast.success(`Drafting ${b.totalRows} description(s) - nothing on the website changes`);
+      void qc.invalidateQueries({ queryKey: ["intake", "batches"] });
+      onOpen(b.id);
+    },
+    onError: (e) => toast.error(errorText(e, "Could not start")),
+  });
   const { data: batches, isLoading } = useQuery({
     queryKey: ["intake", "batches"],
     queryFn: async () => (await apiClient.get(`${BASE}/batches`)).data as any[],
@@ -148,6 +161,25 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
             <p className="text-xs text-muted-foreground">Composition and product text are looked up on trusted websites (paid web search, roughly $12 per 1,000 products); anything not found is left blank. Check them before you press Approve. Anything the supplier already filled in your file is never overwritten.</p>
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-border p-5 space-y-3">
+        <h2 className="font-semibold">Write missing descriptions for products already on the website</h2>
+        <p className="text-sm text-muted-foreground">
+          {coverage ? <><b>{coverage.missing.toLocaleString()}</b> of {coverage.total.toLocaleString()} products have no description. </> : null}
+          This drafts a description for each one from trusted websites, written in original words. Products that already have a description are never included.
+          Nothing on the website changes: you review the drafts here, and publishing them is a separate step that is not switched on yet.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-44">
+            <label className="text-xs font-medium text-muted-foreground">Draft the first (how many)</label>
+            <Input value={draftCount} onChange={(e) => setDraftCount(e.target.value.replace(/[^0-9]/g, ""))} />
+          </div>
+          <Button onClick={() => { if (confirm(`Draft ${draftCount || "all"} description(s)? Each one uses paid web search (roughly $12 per 1,000).`)) draft.mutate(); }} disabled={draft.isPending || (coverage ? coverage.missing === 0 : false)}>
+            {draft.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Draft descriptions
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Start with 20 and read them. Estimated cost: about ${((Number(draftCount) || coverage?.missing || 0) * 0.012).toFixed(2)} (paid web search; check your Anthropic usage page for the real figure).</p>
       </div>
 
       <div className="rounded-2xl border border-border overflow-hidden">
@@ -249,7 +281,9 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
               {state === "PAUSED" && <Button onClick={() => act.mutate({ path: "resume" })}><Play className="h-4 w-4" /> Resume</Button>}
               {(status.FAILED ?? 0) > 0 && <Button variant="outline" onClick={() => act.mutate({ path: "retry-failed", ok: (d) => `Retrying ${d.retried} row(s)` })}><RefreshCw className="h-4 w-4" /> Retry {status.FAILED} failed</Button>}
               <Button variant="outline" onClick={() => { if (confirm("Approve all Ready rows? This includes what the AI filled (company, category, composition and other text), so check a few first.")) act.mutate({ path: "approve-clean?includeAiWritten=1", ok: (d) => `Approved ${d.approved} row(s)` }); }}><CheckCircle2 className="h-4 w-4" /> Approve ({(status.READY ?? 0).toLocaleString()})</Button>
-              <Button onClick={exportCsv}><Download className="h-4 w-4" /> Export approved ({(status.APPROVED ?? 0).toLocaleString()})</Button>
+              {batch.kind === "CATALOGUE_DESCRIPTIONS"
+                ? <span className="self-center text-xs text-muted-foreground">Drafts only - publishing to the website is not switched on yet.</span>
+                : <Button onClick={exportCsv}><Download className="h-4 w-4" /> Export approved ({(status.APPROVED ?? 0).toLocaleString()})</Button>}
               <Button variant="outline" onClick={() => { if (confirm("Delete this upload and all its rows? The live catalogue is not affected.")) act.mutate({ path: "", method: "delete" }, { onSuccess: onBack }); }}><Trash2 className="h-4 w-4" /></Button>
             </div>
           </div>
@@ -307,6 +341,7 @@ function BatchView({ id, onBack }: { id: string; onBack: () => void }) {
                           <div><div className="text-xs text-muted-foreground line-through">{r.originalName}</div>
                             <div className="font-medium flex items-center gap-1"><ArrowRight className="h-3 w-3 text-muted-foreground" />{r.name}</div></div>
                         ) : <div className="font-medium">{r.name}</div>}
+                        {r.description && <div className="mt-1 text-xs text-muted-foreground line-clamp-3 max-w-md">{r.description}</div>}
                         {r.dupOfProduct && <div className="mt-1 text-xs text-red-600">On website: {r.dupOfProduct.name} {r.dupOfProduct.sku ? `(${r.dupOfProduct.sku})` : ""}</div>}
                         {r.dupType === "IN_BATCH" && <div className="mt-1 text-xs text-red-600">Same as row {r.dupOfRowNumber}</div>}
                         {r.dupType === "OTHER_SELLER" && <div className="mt-1 text-xs text-yellow-700">Also in row {r.dupOfRowNumber} (other seller)</div>}
